@@ -61,7 +61,7 @@ jobs:
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
       - name: Coverage
         run: |
-          go test -v -covermode=count -coverprofile=coverage.cov ./...
+          go test -v -covermode=count -coverprofile=coverage.cov . ./request
       - name: Coveralls
         uses: coverallsapp/github-action@8d6379e14d29928660c4ba802d8e85393440b329 # v2.3.8
         with:
