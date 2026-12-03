@@ -2,6 +2,7 @@ package jwt_test
 
 import (
 	"crypto/ecdsa"
+	"errors"
 	"os"
 	"reflect"
 	"strings"
@@ -73,6 +74,62 @@ func TestECDSAVerify(t *testing.T) {
 		if !data.valid && err == nil {
 			t.Errorf("[%v] Invalid key passed validation", data.name)
 		}
+	}
+}
+
+func TestECDSAVerifyCurveMismatch(t *testing.T) {
+	tests := []struct {
+		name        string
+		publicKey   string
+		key         *ecdsa.PublicKey // used instead of publicKey when set
+		tokenString string
+		alg         string
+	}{
+		{
+			name:        "ES384 with P-256 key",
+			publicKey:   "test/ec256-public.pem",
+			tokenString: "eyJhbGciOiJFUzM4NCIsInR5cCI6IkpXVCJ9.eyJmb28iOiJiYXIifQ.AAAAAAAAAAAAAAAAAAAAADhsv4ixg7MwSRQcz8R1a3pX2FUNa-59kKbvPFgXpOzzAAAAAAAAAAAAAAAAAAAAAFidFpImEFvutoXKOdj4FHhAV1eF_IQOHk5FNtAwGPUj",
+			alg:         "ES384",
+		},
+		{
+			name:        "ES512 with P-384 key",
+			publicKey:   "test/ec384-public.pem",
+			tokenString: "eyJhbGciOiJFUzUxMiIsInR5cCI6IkpXVCJ9.eyJmb28iOiJiYXIifQ.AAAAAAAAAAAAAAAAAAAAAAAAz5SLzbf44j4Z_8NeFUuHClfoXN9gKEhjNtkIVjEdAzs8fhYE3C_hcSZ_Y4oO73whAAAAAAAAAAAAAAAAAAAAAAAAPxbCeakVe03ufOU8KGNljopRf9ZNGecqWgiwAaYJOeUUBqrq2FALdVZHMEsdbaSw",
+			alg:         "ES512",
+		},
+		{
+			name:        "ES256 with P-384 key",
+			publicKey:   "test/ec384-public.pem",
+			tokenString: "eyJ0eXAiOiJKV1QiLCJhbGciOiJFUzI1NiJ9.eyJmb28iOiJiYXIifQ.feG39E-bn8HXAKhzDZq7yEAPWYDhZlwTn3sePJnU9VrGMmwdXAIEyoOnrjreYlVM_Z4N13eK9-TmMTWyfKJtHQ",
+			alg:         "ES256",
+		},
+		{
+			name:        "ES256 with zero-value key",
+			key:         &ecdsa.PublicKey{},
+			tokenString: "eyJ0eXAiOiJKV1QiLCJhbGciOiJFUzI1NiJ9.eyJmb28iOiJiYXIifQ.feG39E-bn8HXAKhzDZq7yEAPWYDhZlwTn3sePJnU9VrGMmwdXAIEyoOnrjreYlVM_Z4N13eK9-TmMTWyfKJtHQ",
+			alg:         "ES256",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ecdsaKey := tt.key
+			if ecdsaKey == nil {
+				key, err := os.ReadFile(tt.publicKey)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if ecdsaKey, err = jwt.ParseECPublicKeyFromPEM(key); err != nil {
+					t.Fatalf("Unable to parse ECDSA public key: %v", err)
+				}
+			}
+
+			parts := strings.Split(tt.tokenString, ".")
+			method := jwt.GetSigningMethod(tt.alg)
+			err := method.Verify(strings.Join(parts[0:2], "."), decodeSegment(t, parts[2]), ecdsaKey)
+			if !errors.Is(err, jwt.ErrInvalidKey) {
+				t.Errorf("expected %v, got %v", jwt.ErrInvalidKey, err)
+			}
+		})
 	}
 }
 
