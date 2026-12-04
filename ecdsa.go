@@ -65,6 +65,11 @@ func (m *SigningMethodECDSA) Verify(signingString string, sig []byte, key any) e
 		return newError("ECDSA verify expects *ecdsa.PublicKey", ErrInvalidKeyType)
 	}
 
+	// The curve of the key must match the curve of the alg, as Sign checks.
+	if ecdsaKey.Curve == nil || ecdsaKey.Curve.Params().BitSize != m.CurveBits {
+		return ErrInvalidKey
+	}
+
 	if len(sig) != 2*m.KeySize {
 		return ErrECDSAVerification
 	}
