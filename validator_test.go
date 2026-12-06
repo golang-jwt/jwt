@@ -462,3 +462,29 @@ func Test_Validator_verifyAudience(t *testing.T) {
 		})
 	}
 }
+
+// Test_audienceContains covers the helper verifyAudience uses in place of
+// slices.Contains. See #550: the fix is that this never returns before
+// visiting every element, which isn't itself observable black-box, so this
+// only pins down ordinary correctness.
+func Test_audienceContains(t *testing.T) {
+	tests := []struct {
+		name string
+		list []string
+		cand string
+		want bool
+	}{
+		{"match present", []string{"a", "b", "c"}, "b", true},
+		{"match absent", []string{"a", "b", "c"}, "d", false},
+		{"empty list", nil, "a", false},
+		{"different lengths skipped safely", []string{"aa", "aaa", "a"}, "a", true},
+		{"no length matches at all", []string{"aa", "aaa"}, "a", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := audienceContains(tt.list, tt.cand); got != tt.want {
+				t.Errorf("audienceContains(%v, %q) = %v, want %v", tt.list, tt.cand, got, tt.want)
+			}
+		})
+	}
+}

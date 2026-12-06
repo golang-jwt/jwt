@@ -1,8 +1,8 @@
 package jwt
 
 import (
+	"crypto/subtle"
 	"fmt"
-	"slices"
 	"time"
 )
 
@@ -248,25 +248,51 @@ func (v *Validator) verifyAudience(claims Claims, cmp []string, expectAllAud boo
 	}
 
 	if !expectAllAud {
+		var matched bool
 		for _, a := range aud {
-			// If we only expect one match, we can stop early if we find a match
-			if slices.Contains(cmp, a) {
-				return nil
+			// Unlike slices.Contains, this does not stop at the first match:
+			// stopping early would let the number of comparisons performed
+			// leak which audience (if any) matched through timing. See #550.
+			if audienceContains(cmp, a) {
+				matched = true
 			}
 		}
+		if !matched {
+			return ErrTokenInvalidAudience
+		}
 
-		return ErrTokenInvalidAudience
+		return nil
 	}
 
 	// Note that we are looping cmp here to ensure that all expected audiences
 	// are present in the aud claim.
+	allMatched := true
 	for _, a := range cmp {
-		if !slices.Contains(aud, a) {
-			return ErrTokenInvalidAudience
+		if !audienceContains(aud, a) {
+			allMatched = false
 		}
+	}
+	if !allMatched {
+		return ErrTokenInvalidAudience
 	}
 
 	return nil
+}
+
+// audienceContains reports whether cand is present in list, comparing every
+// element in constant time and without stopping at the first match, so that
+// whether (and where) a match was found cannot be inferred from timing.
+func audienceContains(list []string, cand string) bool {
+	candB := []byte(cand)
+	found := 0
+	for _, item := range list {
+		itemB := []byte(item)
+		if len(itemB) != len(candB) {
+			continue
+		}
+		found |= subtle.ConstantTimeCompare(itemB, candB)
+	}
+	return found == 1
 }
 
 // verifyIssuer compares the iss claim in claims against cmp.
