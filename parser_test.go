@@ -860,6 +860,51 @@ func TestParser_ParseLineBreaks(t *testing.T) {
 	}
 }
 
+func TestParser_ParseTrailingClaimsJSON(t *testing.T) {
+	signClaims := func(claims []byte) string {
+		t.Helper()
+		sample := signToken(jwt.MapClaims{"foo": "bar"}, jwt.SigningMethodRS256)
+		header := strings.Split(sample, ".")[0]
+		signingString := header + "." + (&jwt.Token{}).EncodeSegment(claims)
+		sig, err := jwt.SigningMethodRS256.Sign(signingString, jwtTestRSAPrivateKey)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return signingString + "." + (&jwt.Token{}).EncodeSegment(sig)
+	}
+
+	parsers := []struct {
+		name string
+		opts []jwt.ParserOption
+	}{
+		{name: "default"},
+		{name: "json number", opts: []jwt.ParserOption{jwt.WithJSONNumber()}},
+	}
+
+	t.Run("second value", func(t *testing.T) {
+		token := signClaims([]byte(`{"foo":"bar"}{"extra":true}`))
+		for _, parser := range parsers {
+			t.Run(parser.name, func(t *testing.T) {
+				_, err := jwt.Parse(token, defaultKeyFunc, parser.opts...)
+				if !errors.Is(err, jwt.ErrTokenMalformed) {
+					t.Fatalf("expected malformed token, got %v", err)
+				}
+			})
+		}
+	})
+
+	t.Run("trailing space", func(t *testing.T) {
+		token := signClaims([]byte("{\"foo\":\"bar\"} \n"))
+		for _, parser := range parsers {
+			t.Run(parser.name, func(t *testing.T) {
+				if _, err := jwt.Parse(token, defaultKeyFunc, parser.opts...); err != nil {
+					t.Fatal(err)
+				}
+			})
+		}
+	})
+}
+
 func BenchmarkParseUnverified(b *testing.B) {
 	// Iterate over test data set and run tests
 	for _, data := range jwtTestData {

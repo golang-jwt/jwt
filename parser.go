@@ -179,6 +179,11 @@ func (p *Parser) ParseUnverified(tokenString string, claims Claims) (token *Toke
 		} else {
 			err = dec.Decode(&claims)
 		}
+		if err == nil {
+			if rest := bytes.TrimSpace(claimBytes[dec.InputOffset():]); len(rest) > 0 {
+				err = fmt.Errorf("invalid character '%c' after top-level value", rest[0])
+			}
+		}
 	}
 	if err != nil {
 		return token, parts, newError("could not JSON decode claim", ErrTokenMalformed, err)
