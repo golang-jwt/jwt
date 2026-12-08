@@ -23,13 +23,14 @@ func (m MyCustomClaims) Validate() error {
 
 func Test_Validator_Validate(t *testing.T) {
 	type fields struct {
-		leeway       time.Duration
-		timeFunc     func() time.Time
-		verifyIat    bool
-		expectedAud  []string
-		expectAllAud bool
-		expectedIss  string
-		expectedSub  string
+		leeway            time.Duration
+		timeFunc          func() time.Time
+		verifyIat         bool
+		expectedAud       []string
+		expectAllAud      bool
+		expectNoExtraAuds bool
+		expectedIss       string
+		expectedSub       string
 	}
 	type args struct {
 		claims Claims
@@ -70,17 +71,24 @@ func Test_Validator_Validate(t *testing.T) {
 			args:    args{MyCustomClaims{Foo: "not-bar"}},
 			wantErr: ErrFooBar,
 		},
+		{
+			name:    "misconfigured aud validation",
+			fields:  fields{expectNoExtraAuds: true},
+			args:    args{RegisteredClaims{}},
+			wantErr: ErrInvalidParserOption,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			v := &Validator{
-				leeway:       tt.fields.leeway,
-				timeFunc:     tt.fields.timeFunc,
-				verifyIat:    tt.fields.verifyIat,
-				expectedAud:  tt.fields.expectedAud,
-				expectAllAud: tt.fields.expectAllAud,
-				expectedIss:  tt.fields.expectedIss,
-				expectedSub:  tt.fields.expectedSub,
+				leeway:            tt.fields.leeway,
+				timeFunc:          tt.fields.timeFunc,
+				verifyIat:         tt.fields.verifyIat,
+				expectedAud:       tt.fields.expectedAud,
+				expectAllAud:      tt.fields.expectAllAud,
+				expectNoExtraAuds: tt.fields.expectNoExtraAuds,
+				expectedIss:       tt.fields.expectedIss,
+				expectedSub:       tt.fields.expectedSub,
 			}
 			if err := v.Validate(tt.args.claims); (err != nil) && !errors.Is(err, tt.wantErr) {
 				t.Errorf("validator.Validate() error = %v, wantErr %v", err, tt.wantErr)
@@ -355,9 +363,10 @@ func Test_Validator_verifyAudience(t *testing.T) {
 		expectedAud []string
 	}
 	type args struct {
-		claims       Claims
-		cmp          []string
-		expectAllAud bool
+		claims            Claims
+		cmp               []string
+		expectAllAud      bool
+		expectNoExtraAuds bool
 	}
 	tests := []struct {
 		name    string
@@ -369,9 +378,10 @@ func Test_Validator_verifyAudience(t *testing.T) {
 			name:   "fail without audience when expecting one aud match",
 			fields: fields{expectedAud: []string{"example.com"}},
 			args: args{
-				claims:       MapClaims{},
-				cmp:          []string{"example.com"},
-				expectAllAud: false,
+				claims:            MapClaims{},
+				cmp:               []string{"example.com"},
+				expectAllAud:      false,
+				expectNoExtraAuds: false,
 			},
 			wantErr: ErrTokenRequiredClaimMissing,
 		},
@@ -379,9 +389,10 @@ func Test_Validator_verifyAudience(t *testing.T) {
 			name:   "fail without audience when expecting all aud matches",
 			fields: fields{expectedAud: []string{"example.com"}},
 			args: args{
-				claims:       MapClaims{},
-				cmp:          []string{"example.com"},
-				expectAllAud: true,
+				claims:            MapClaims{},
+				cmp:               []string{"example.com"},
+				expectAllAud:      true,
+				expectNoExtraAuds: false,
 			},
 			wantErr: ErrTokenRequiredClaimMissing,
 		},
@@ -389,9 +400,10 @@ func Test_Validator_verifyAudience(t *testing.T) {
 			name:   "good when audience matches",
 			fields: fields{expectedAud: []string{"example.com"}},
 			args: args{
-				claims:       RegisteredClaims{Audience: ClaimStrings{"example.com"}},
-				cmp:          []string{"example.com"},
-				expectAllAud: false,
+				claims:            RegisteredClaims{Audience: ClaimStrings{"example.com"}},
+				cmp:               []string{"example.com"},
+				expectAllAud:      false,
+				expectNoExtraAuds: false,
 			},
 			wantErr: nil,
 		},
@@ -399,9 +411,10 @@ func Test_Validator_verifyAudience(t *testing.T) {
 			name:   "fail when audience matches with one value",
 			fields: fields{expectedAud: []string{"example.org", "example.com"}},
 			args: args{
-				claims:       RegisteredClaims{Audience: ClaimStrings{"example.com"}},
-				cmp:          []string{"example.org", "example.com"},
-				expectAllAud: false,
+				claims:            RegisteredClaims{Audience: ClaimStrings{"example.com"}},
+				cmp:               []string{"example.org", "example.com"},
+				expectAllAud:      false,
+				expectNoExtraAuds: false,
 			},
 			wantErr: nil,
 		},
@@ -409,9 +422,10 @@ func Test_Validator_verifyAudience(t *testing.T) {
 			name:   "fail when audience matches with all values",
 			fields: fields{expectedAud: []string{"example.org", "example.com"}},
 			args: args{
-				claims:       RegisteredClaims{Audience: ClaimStrings{"example.org", "example.com"}},
-				cmp:          []string{"example.org", "example.com"},
-				expectAllAud: true,
+				claims:            RegisteredClaims{Audience: ClaimStrings{"example.org", "example.com"}},
+				cmp:               []string{"example.org", "example.com"},
+				expectAllAud:      true,
+				expectNoExtraAuds: false,
 			},
 			wantErr: nil,
 		},
@@ -419,9 +433,10 @@ func Test_Validator_verifyAudience(t *testing.T) {
 			name:   "fail when audience not matching",
 			fields: fields{expectedAud: []string{"example.org", "example.com"}},
 			args: args{
-				claims:       RegisteredClaims{Audience: ClaimStrings{"example.net"}},
-				cmp:          []string{"example.org", "example.com"},
-				expectAllAud: false,
+				claims:            RegisteredClaims{Audience: ClaimStrings{"example.net"}},
+				cmp:               []string{"example.org", "example.com"},
+				expectAllAud:      false,
+				expectNoExtraAuds: false,
 			},
 			wantErr: ErrTokenInvalidAudience,
 		},
@@ -429,9 +444,10 @@ func Test_Validator_verifyAudience(t *testing.T) {
 			name:   "fail when audience not matching all values",
 			fields: fields{expectedAud: []string{"example.org", "example.com"}},
 			args: args{
-				claims:       RegisteredClaims{Audience: ClaimStrings{"example.org", "example.net"}},
-				cmp:          []string{"example.org", "example.com"},
-				expectAllAud: true,
+				claims:            RegisteredClaims{Audience: ClaimStrings{"example.org", "example.net"}},
+				cmp:               []string{"example.org", "example.com"},
+				expectAllAud:      true,
+				expectNoExtraAuds: false,
 			},
 			wantErr: ErrTokenInvalidAudience,
 		},
@@ -439,11 +455,23 @@ func Test_Validator_verifyAudience(t *testing.T) {
 			name:   "fail when audience missing",
 			fields: fields{expectedAud: []string{"example.org", "example.com"}},
 			args: args{
-				claims:       MapClaims{},
-				cmp:          []string{"example.org", "example.com"},
-				expectAllAud: true,
+				claims:            MapClaims{},
+				cmp:               []string{"example.org", "example.com"},
+				expectAllAud:      true,
+				expectNoExtraAuds: false,
 			},
 			wantErr: ErrTokenRequiredClaimMissing,
+		},
+		{
+			name:   "fail when extra audience is present",
+			fields: fields{expectedAud: []string{"example.org", "example.com"}},
+			args: args{
+				claims:            RegisteredClaims{Audience: ClaimStrings{"example.org", "example.com", "evil.com"}},
+				cmp:               []string{"example.org", "example.com"},
+				expectAllAud:      true,
+				expectNoExtraAuds: true,
+			},
+			wantErr: ErrTokenInvalidAudience,
 		},
 	}
 	for _, tt := range tests {
@@ -453,7 +481,7 @@ func Test_Validator_verifyAudience(t *testing.T) {
 				expectAllAud: tt.args.expectAllAud,
 			}
 
-			err := v.verifyAudience(tt.args.claims, tt.args.cmp, tt.args.expectAllAud)
+			err := v.verifyAudience(tt.args.claims, tt.args.cmp, tt.args.expectAllAud, tt.args.expectNoExtraAuds)
 			if tt.wantErr == nil && err != nil {
 				t.Errorf("validator.verifyAudience() error = %v, wantErr %v", err, tt.wantErr)
 			} else if tt.wantErr != nil && !errors.Is(err, tt.wantErr) {
