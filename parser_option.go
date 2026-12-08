@@ -33,8 +33,13 @@ func WithoutClaimsValidation() ParserOption {
 }
 
 // WithLeeway returns the ParserOption for specifying the leeway window.
+// A negative leeway is treated as zero; leeway is meant to account for
+// clock skew and a negative window has no useful meaning.
 func WithLeeway(leeway time.Duration) ParserOption {
 	return func(p *Parser) {
+		if leeway < 0 {
+			leeway = 0
+		}
 		p.validator.leeway = leeway
 	}
 }
