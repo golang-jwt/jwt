@@ -138,7 +138,7 @@ func (v *Validator) Validate(claims Claims) error {
 		}
 	} else if v.expectNoExtraAuds {
 		// Providing expectNoExtraAuds without providing audiences is a documented invalid state
-		errs = append(errs, newError("audiances not provided", ErrInvalidParserOption))
+		errs = append(errs, newError("audiences not provided", ErrInvalidParserOption))
 	}
 
 	// If we have an expected issuer, we also require the issuer claim
