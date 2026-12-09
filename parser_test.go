@@ -485,6 +485,36 @@ var jwtTestData = []struct {
 		jwt.SigningMethodRS256,
 	},
 	{
+		"negative leeway treated as zero - exp in future",
+		"", // autogen
+		defaultKeyFunc,
+		&jwt.RegisteredClaims{ExpiresAt: jwt.NewNumericDate(time.Now().Add(30 * time.Second))},
+		true,
+		nil,
+		jwt.NewParser(jwt.WithLeeway(-time.Minute)),
+		jwt.SigningMethodRS256,
+	},
+	{
+		"negative leeway treated as zero - nbf in past",
+		"", // autogen
+		defaultKeyFunc,
+		&jwt.RegisteredClaims{NotBefore: jwt.NewNumericDate(time.Now().Add(-30 * time.Second))},
+		true,
+		nil,
+		jwt.NewParser(jwt.WithLeeway(-time.Minute)),
+		jwt.SigningMethodRS256,
+	},
+	{
+		"negative leeway treated as zero - iat in past",
+		"", // autogen
+		defaultKeyFunc,
+		&jwt.RegisteredClaims{IssuedAt: jwt.NewNumericDate(time.Now().Add(-30 * time.Second))},
+		true,
+		nil,
+		jwt.NewParser(jwt.WithIssuedAt(), jwt.WithLeeway(-time.Minute)),
+		jwt.SigningMethodRS256,
+	},
+	{
 		"rejects if exp is required but missing",
 		"", // autogen
 		defaultKeyFunc,
