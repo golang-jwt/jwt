@@ -4,7 +4,7 @@
 // Example usage:
 // The following will create and sign a token, then verify it and output the original claims.
 //
-//	echo {\"foo\":\"bar\"} | bin/jwt -key test/sample_key -alg RS256 -sign - | bin/jwt -key test/sample_key.pub -verify -
+//	echo {\"foo\":\"bar\"} | bin/jwt -key test/sample_key -alg RS256 -sign - | bin/jwt -key test/sample_key.pub -alg RS256 -verify -
 package main
 
 import (
@@ -120,6 +120,11 @@ func printJSON(j any) error {
 // Verify a token and output the claims.  This is a great example
 // of how to verify and view a token.
 func verifyToken() error {
+	// the algorithm must come from the caller, never from the token header
+	if *flagAlg == "" {
+		return fmt.Errorf("-alg is required when verifying a token")
+	}
+
 	// get the token
 	tokData, err := loadData(*flagVerify)
 	if err != nil {
@@ -151,7 +156,7 @@ func verifyToken() error {
 		default:
 			return data, nil
 		}
-	})
+	}, jwt.WithValidMethods([]string{*flagAlg}))
 
 	// Print an error if we can't parse for some reason
 	if err != nil {
