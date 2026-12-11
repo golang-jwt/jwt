@@ -23,6 +23,7 @@ var (
 	ErrTokenInvalidId            = errors.New("token has invalid id")
 	ErrTokenInvalidClaims        = errors.New("token has invalid claims")
 	ErrInvalidType               = errors.New("invalid type for claim")
+	ErrInvalidParserOption       = errors.New("invalid parser option")
 )
 
 // joinedError is an error type that works similar to what [errors.Join]

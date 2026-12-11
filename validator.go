@@ -62,6 +62,10 @@ type Validator struct {
 	// the token. If false, only one of the expected audiences must be present.
 	expectAllAud bool
 
+	// expectNoExtraAuds specifies whether the token must not contain any extra
+	// audienves besides those that are provided.
+	expectNoExtraAuds bool
+
 	// expectedIss contains the issuer this token expects. Supplying an empty
 	// string will disable iss checking.
 	expectedIss string
@@ -129,9 +133,12 @@ func (v *Validator) Validate(claims Claims) error {
 
 	// If we have an expected audience, we also require the audience claim
 	if len(v.expectedAud) > 0 {
-		if err = v.verifyAudience(claims, v.expectedAud, v.expectAllAud); err != nil {
+		if err = v.verifyAudience(claims, v.expectedAud, v.expectAllAud, v.expectNoExtraAuds); err != nil {
 			errs = append(errs, err)
 		}
+	} else if v.expectNoExtraAuds {
+		// Providing expectNoExtraAuds without providing audiences is a documented invalid state
+		errs = append(errs, newError("audiences not provided", ErrInvalidParserOption))
 	}
 
 	// If we have an expected issuer, we also require the issuer claim
@@ -234,7 +241,7 @@ func (v *Validator) verifyNotBefore(claims Claims, cmp time.Time, required bool)
 //
 // Additionally, if any error occurs while retrieving the claim, e.g., when its
 // the wrong type, an ErrTokenUnverifiable error will be returned.
-func (v *Validator) verifyAudience(claims Claims, cmp []string, expectAllAud bool) error {
+func (v *Validator) verifyAudience(claims Claims, cmp []string, expectAllAud, expectNoExtraAuds bool) error {
 	aud, err := claims.GetAudience()
 	if err != nil {
 		return err
@@ -245,6 +252,14 @@ func (v *Validator) verifyAudience(claims Claims, cmp []string, expectAllAud boo
 	if len(aud) == 0 || len(aud) == 1 && aud[0] == "" {
 		required := len(v.expectedAud) > 0
 		return errorIfRequired(required, "aud")
+	}
+
+	if expectNoExtraAuds {
+		for _, a := range aud {
+			if !slices.Contains(cmp, a) {
+				return ErrTokenInvalidAudience
+			}
+		}
 	}
 
 	if !expectAllAud {
