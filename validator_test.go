@@ -75,7 +75,7 @@ func Test_Validator_Validate(t *testing.T) {
 			name:    "misconfigured aud validation",
 			fields:  fields{expectNoExtraAuds: true},
 			args:    args{RegisteredClaims{}},
-			wantErr: ErrInvalidParserOption,
+			wantErr: errInvalidParserOption,
 		},
 	}
 	for _, tt := range tests {
