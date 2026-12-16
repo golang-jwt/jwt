@@ -473,6 +473,17 @@ func Test_Validator_verifyAudience(t *testing.T) {
 			},
 			wantErr: ErrTokenInvalidAudience,
 		},
+		{
+			name:   "pass when audience is exact",
+			fields: fields{expectedAud: []string{"example.org", "example.com"}},
+			args: args{
+				claims:            RegisteredClaims{Audience: ClaimStrings{"example.org", "example.com"}},
+				cmp:               []string{"example.org", "example.com"},
+				expectAllAud:      true,
+				expectNoExtraAuds: true,
+			},
+			wantErr: nil,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
