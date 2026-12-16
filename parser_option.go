@@ -103,6 +103,17 @@ func WithAllAudiences(aud ...string) ParserOption {
 	}
 }
 
+// WithNoExtraAudiences configures the validator to require that the `aud` claim
+// audiences does not include any audiences other than those specified.
+//
+// Callers must provide parser with [WithAudience] or [WithAllAudiences] option,
+// otherwise an error will be returned.
+func WithNoExtraAudiences() ParserOption {
+	return func(p *Parser) {
+		p.validator.expectNoExtraAuds = true
+	}
+}
+
 // WithIssuer configures the validator to require the specified issuer in the
 // `iss` claim. Validation will fail if a different issuer is specified in the
 // token or the `iss` claim is missing.
