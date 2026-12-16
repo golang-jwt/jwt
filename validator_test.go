@@ -488,8 +488,9 @@ func Test_Validator_verifyAudience(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			v := &Validator{
-				expectedAud:  tt.fields.expectedAud,
-				expectAllAud: tt.args.expectAllAud,
+				expectedAud:       tt.fields.expectedAud,
+				expectAllAud:      tt.args.expectAllAud,
+				expectNoExtraAuds: tt.args.expectNoExtraAuds,
 			}
 
 			err := v.verifyAudience(tt.args.claims, tt.args.cmp, tt.args.expectAllAud, tt.args.expectNoExtraAuds)
