@@ -462,3 +462,19 @@ func Test_Validator_verifyAudience(t *testing.T) {
 		})
 	}
 }
+
+func Test_audienceContains(t *testing.T) {
+	list := []string{"example.org", "example.com"}
+	if !audienceContains(list, "example.com") {
+		t.Error("expected a match for example.com")
+	}
+	if audienceContains(list, "example.net") {
+		t.Error("did not expect a match for example.net")
+	}
+	if audienceContains(list, "example.co") {
+		t.Error("did not expect a match for a shorter value")
+	}
+	if audienceContains(nil, "example.com") {
+		t.Error("did not expect a match in an empty list")
+	}
+}
