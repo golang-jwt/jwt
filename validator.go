@@ -1,8 +1,8 @@
 package jwt
 
 import (
+	"crypto/subtle"
 	"fmt"
-	"slices"
 	"time"
 )
 
@@ -248,25 +248,42 @@ func (v *Validator) verifyAudience(claims Claims, cmp []string, expectAllAud boo
 	}
 
 	if !expectAllAud {
+		// Avoid early return so every aud value is compared against every
+		// expected audience in constant time.
+		matched := 0
 		for _, a := range aud {
-			// If we only expect one match, we can stop early if we find a match
-			if slices.Contains(cmp, a) {
-				return nil
-			}
+			matched |= containsConstantTime(cmp, a)
 		}
+		if matched == 0 {
+			return ErrTokenInvalidAudience
+		}
+		return nil
+	}
 
+	// All expected audiences must be present; accumulate with bitwise AND to
+	// avoid short-circuiting on the first missing audience.
+	all := 1
+	for _, a := range cmp {
+		all &= containsConstantTime(aud, a)
+	}
+	if all == 0 {
 		return ErrTokenInvalidAudience
 	}
 
-	// Note that we are looping cmp here to ensure that all expected audiences
-	// are present in the aud claim.
-	for _, a := range cmp {
-		if !slices.Contains(aud, a) {
-			return ErrTokenInvalidAudience
-		}
-	}
-
 	return nil
+}
+
+// containsConstantTime returns 1 if s equals any element of set and 0 otherwise.
+// Every element is compared with subtle.ConstantTimeCompare without early exit.
+// Note: as before #433, subtle.ConstantTimeCompare still short-circuits on
+// unequal slice lengths.
+func containsConstantTime(set []string, s string) int {
+	found := 0
+	sb := []byte(s)
+	for _, candidate := range set {
+		found |= subtle.ConstantTimeCompare([]byte(candidate), sb)
+	}
+	return found
 }
 
 // verifyIssuer compares the iss claim in claims against cmp.
