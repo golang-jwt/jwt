@@ -1,6 +1,7 @@
 package jwt
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"time"
@@ -35,6 +36,8 @@ type ClaimsValidator interface {
 // struct.
 type Validator struct {
 	// leeway is an optional leeway that can be provided to account for clock skew.
+	// It must not be negative; a negative value would invert the validation
+	// windows instead of widening them and is rejected during validation.
 	leeway time.Duration
 
 	// timeFunc is used to supply the current time that is needed for
@@ -98,6 +101,13 @@ func (v *Validator) Validate(claims Claims) error {
 		errs = make([]error, 0, 6)
 		err  error
 	)
+
+	// A negative leeway would invert the exp, nbf and iat validation windows
+	// instead of widening them, so reject the configuration instead of
+	// producing misleading verdicts.
+	if v.leeway < 0 {
+		return errors.New("leeway must not be negative")
+	}
 
 	// Check, if we have a time func
 	if v.timeFunc != nil {

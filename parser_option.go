@@ -32,7 +32,8 @@ func WithoutClaimsValidation() ParserOption {
 	}
 }
 
-// WithLeeway returns the ParserOption for specifying the leeway window.
+// WithLeeway returns the ParserOption for specifying the leeway window. The
+// leeway must not be negative; validation will fail with an error if it is.
 func WithLeeway(leeway time.Duration) ParserOption {
 	return func(p *Parser) {
 		p.validator.leeway = leeway

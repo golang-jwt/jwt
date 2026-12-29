@@ -916,3 +916,46 @@ func benchmarkSigning(b *testing.B, method jwt.SigningMethod, key any) {
 		}
 	})
 }
+
+// TestParserNegativeLeewayRejected verifies that a negative leeway is rejected
+// as a configuration error instead of inverting the exp and nbf validation
+// windows. See https://github.com/golang-jwt/jwt/issues/577.
+func TestParserNegativeLeewayRejected(t *testing.T) {
+	key := []byte("all-must-hail-the-hypnotoad")
+	keyFunc := func(*jwt.Token) (any, error) { return key, nil }
+	now := time.Now()
+
+	sign := func(claims jwt.RegisteredClaims) string {
+		t.Helper()
+		tokenString, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return tokenString
+	}
+
+	tokens := map[string]jwt.RegisteredClaims{
+		"not expired":   {ExpiresAt: jwt.NewNumericDate(now.Add(30 * time.Second))},
+		"already valid": {NotBefore: jwt.NewNumericDate(now.Add(-30 * time.Second))},
+	}
+
+	for name, claims := range tokens {
+		t.Run(name, func(t *testing.T) {
+			tokenString := sign(claims)
+
+			_, err := jwt.Parse(tokenString, keyFunc,
+				jwt.WithValidMethods([]string{"HS256"}),
+				jwt.WithLeeway(-time.Minute),
+			)
+			if err == nil {
+				t.Fatal("expected an error for a negative leeway, got none")
+			}
+			if !errors.Is(err, jwt.ErrTokenInvalidClaims) {
+				t.Fatalf("expected ErrTokenInvalidClaims, got %v", err)
+			}
+			if !strings.Contains(err.Error(), "leeway must not be negative") {
+				t.Fatalf("expected the error to mention the negative leeway, got %q", err.Error())
+			}
+		})
+	}
+}

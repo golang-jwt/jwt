@@ -462,3 +462,76 @@ func Test_Validator_verifyAudience(t *testing.T) {
 		})
 	}
 }
+
+func Test_Validator_ValidateLeeway(t *testing.T) {
+	now := time.Now()
+	tests := []struct {
+		name    string
+		leeway  time.Duration
+		claims  Claims
+		wantErr error
+		wantMsg string
+	}{
+		{
+			name:    "negative leeway is rejected instead of inverting the exp window",
+			leeway:  -time.Minute,
+			claims:  RegisteredClaims{ExpiresAt: NewNumericDate(now.Add(30 * time.Second))},
+			wantMsg: "leeway must not be negative",
+		},
+		{
+			name:    "negative leeway is rejected instead of inverting the nbf window",
+			leeway:  -time.Minute,
+			claims:  RegisteredClaims{NotBefore: NewNumericDate(now.Add(-30 * time.Second))},
+			wantMsg: "leeway must not be negative",
+		},
+		{
+			name:   "zero leeway validates a non-expired token strictly",
+			leeway: 0,
+			claims: RegisteredClaims{ExpiresAt: NewNumericDate(now.Add(30 * time.Second))},
+		},
+		{
+			name:    "zero leeway still rejects an expired token",
+			leeway:  0,
+			claims:  RegisteredClaims{ExpiresAt: NewNumericDate(now.Add(-30 * time.Second))},
+			wantErr: ErrTokenExpired,
+		},
+		{
+			name:   "positive leeway widens the exp window",
+			leeway: time.Minute,
+			claims: RegisteredClaims{ExpiresAt: NewNumericDate(now.Add(-30 * time.Second))},
+		},
+		{
+			name:   "positive leeway widens the nbf window",
+			leeway: time.Minute,
+			claims: RegisteredClaims{NotBefore: NewNumericDate(now.Add(30 * time.Second))},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			v := &Validator{
+				leeway:   tt.leeway,
+				timeFunc: func() time.Time { return now },
+			}
+
+			err := v.Validate(tt.claims)
+
+			if tt.wantMsg != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.wantMsg) {
+					t.Errorf("validator.Validate() error = %v, want error containing %q", err, tt.wantMsg)
+				}
+				return
+			}
+
+			if tt.wantErr == nil {
+				if err != nil {
+					t.Errorf("validator.Validate() unexpected error = %v", err)
+				}
+				return
+			}
+
+			if !errors.Is(err, tt.wantErr) {
+				t.Errorf("validator.Validate() error = %v, wantErr %v", err, tt.wantErr)
+			}
+		})
+	}
+}
