@@ -61,6 +61,22 @@ var extractorTestData = []struct {
 		token:     extractorTestTokenA,
 		err:       nil,
 	},
+	{
+		name:      "empty bearer token",
+		extractor: AuthorizationHeaderExtractor,
+		headers:   map[string]string{"Authorization": "Bearer "},
+		query:     nil,
+		token:     "",
+		err:       ErrNoTokenInRequest,
+	},
+	{
+		name:      "oauth2 fallback on empty bearer token",
+		extractor: OAuth2Extractor,
+		headers:   map[string]string{"Authorization": "Bearer "},
+		query:     url.Values{"access_token": {extractorTestTokenB}},
+		token:     extractorTestTokenB,
+		err:       nil,
+	},
 }
 
 func TestExtractor(t *testing.T) {
