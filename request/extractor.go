@@ -75,7 +75,11 @@ type PostExtractionFilter struct {
 
 func (e *PostExtractionFilter) ExtractToken(req *http.Request) (string, error) {
 	if tok, err := e.Extractor.ExtractToken(req); tok != "" {
-		return e.Filter(tok)
+		filtered, err := e.Filter(tok)
+		if err == nil && filtered == "" {
+			return "", ErrNoTokenInRequest
+		}
+		return filtered, err
 	} else {
 		return "", err
 	}
